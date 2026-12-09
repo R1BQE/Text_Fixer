@@ -9,7 +9,6 @@ import os
 import subprocess
 from typing import NamedTuple
 
-from xkbcommon import xkb
 
 # Linux evdev key codes are eight below the corresponding XKB keycodes.
 # Values here identify physical positions, not the characters printed on US keys.
@@ -128,6 +127,8 @@ def get_installed_layouts() -> list[LayoutInfo]:
 
 
 def build_layout_char_table(hkl: str) -> dict[int, tuple[str, str]]:
+	from xkbcommon import xkb
+
 	"""Build the physical-key to character table for one XKB layout."""
 	layout, _, variant = hkl.partition(":")
 	names = list(_query_layout_names())
