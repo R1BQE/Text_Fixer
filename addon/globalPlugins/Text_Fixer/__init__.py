@@ -13,6 +13,7 @@ Two global commands that work only on selected text, in any application:
   between installed Windows keyboard layouts.
 """
 
+import sys
 import time
 
 import wx
@@ -32,6 +33,8 @@ from scriptHandler import script
 
 from . import clipboardHelper
 from . import layoutConversion
+if sys.platform.startswith("linux"):
+	from . import linuxEditableText
 from . import textCleanup
 from . import winLayout
 from .layoutDialog import LayoutChoiceDialog
@@ -103,6 +106,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if text is not None:
 			log.debug(f"Text Fixer: read selection directly ({len(text)} chars)")
 			return _STATUS_OK, text
+		if sys.platform.startswith("linux"):
+			# Never synthesize Ctrl+C on Linux: it can be intercepted, leave stale
+			# clipboard contents, or interact with the active keyboard layout.
+			log.debug("Text Fixer: no accessible selection; skipping clipboard fallback on Linux")
+			return _STATUS_NO_SELECTION, None
 		backup = clipboardHelper.backupClipboard()
 		try:
 			previousSequence = clipboardHelper.getSequenceNumber()
@@ -259,6 +267,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		actually read the clipboard before it is restored, and the success
 		beep that follows this call is the signal that the action is complete.
 		"""
+		if sys.platform.startswith("linux"):
+			try:
+				obj = api.getFocusObject()
+				if obj is None:
+					return False
+				selection = obj.makeTextInfo(textInfos.POSITION_SELECTION)
+				return linuxEditableText.replaceSelection(selection, newText)
+			except Exception:
+				log.exception("Text Fixer: AT-SPI text replacement failed")
+				return False
 		backup = clipboardHelper.backupClipboard()
 		try:
 			if not clipboardHelper.setText(newText):
