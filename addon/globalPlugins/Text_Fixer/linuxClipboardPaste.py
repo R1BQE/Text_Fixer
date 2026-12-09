@@ -98,6 +98,7 @@ def _restoreClipboard(clipboard, snapshot: dict[str, tuple[int, bytes]]) -> bool
 
 	try:
 		if clipboard.set_with_data(entries, provideData, clearData, None):
+			clipboard.set_can_store(None)
 			return True
 	except Exception:
 		log.warning("Text Fixer: could not restore full clipboard contents", exc_info=True)
