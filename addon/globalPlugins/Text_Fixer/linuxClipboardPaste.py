@@ -12,16 +12,16 @@ clipboard or keyboard utilities.
 
 import time
 
+import api
+import textInfos
+import winUser
+from logHandler import log
+
 import gi
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk  # noqa: E402
-
-import api
-import textInfos
-import winUser
-from logHandler import log
 
 _KEYUP = 0x0002
 _VK_CONTROL = 0x11
