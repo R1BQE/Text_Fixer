@@ -35,7 +35,9 @@ def replaceSelection(selection, newText: str) -> bool:
 	try:
 		client = atspiClient.client
 		if "EditableText" not in client.interfaces(node):
-			log.info("Text Fixer: focused object does not support AT-SPI EditableText; trying clipboard fallback")
+			log.info(
+				"Text Fixer: focused object does not support AT-SPI EditableText; trying clipboard fallback"
+			)
 			from . import linuxClipboardPaste
 
 			return linuxClipboardPaste.replaceSelection(selection, newText)
