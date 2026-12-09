@@ -21,7 +21,7 @@ addon_info = AddonInfo(
 	addon_summary=_("Text Fixer"),
 	# Add-on description
 	# Translators: Long description to be shown for this add-on on add-on information from add-on store
-	addon_description=_("""NVDA Text Fixer помогает быстро приводить выделенный текст в порядок: исправляет регистр в начале предложений и строк, убирает лишние пробелы и пробелы перед знаками препинания. Также позволяет переключать выделенный текст между установленными раскладками клавиатуры."""),
+	addon_description=_("""Text Fixer для NVDA и Linda помогает быстро приводить выделенный текст в порядок: исправляет регистр в начале предложений и строк, убирает лишние пробелы и пробелы перед знаками препинания. Также позволяет переключать выделенный текст между установленными раскладками клавиатуры."""),
 	# version
 	addon_version="2026.9.1.3",
 	# Brief changelog for this version
