@@ -156,9 +156,9 @@ def build_layout_char_table(hkl: str) -> dict[int, tuple[str, str]]:
 				syms = ()
 			char = ""
 			if len(syms) == 1:
-				codepoint = xkb.keysym_to_utf32(syms[0])
-				if codepoint and codepoint <= 0x10FFFF:
-					char = chr(codepoint)
+				# python-xkbcommon exposes keysym_to_string(), not the
+				# C library's keysym_to_utf32() helper.
+				char = xkb.keysym_to_string(syms[0]) or ""
 			chars.append(char)
 		if chars[0] or chars[1]:
 			table[vk] = (chars[0], chars[1])
