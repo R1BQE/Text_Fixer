@@ -5,7 +5,6 @@
 
 """Tests for the Linux XKB layout configuration and physical-key map."""
 
-import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -57,7 +56,10 @@ class TestLinuxLayout(unittest.TestCase):
 		)
 
 	@patch.object(linuxLayout.subprocess, "run", side_effect=FileNotFoundError)
-	@patch.dict("os.environ", {"XKB_DEFAULT_LAYOUT": "ru,us", "XKB_DEFAULT_VARIANT": ",", "XKB_DEFAULT_OPTIONS": ""})
+	@patch.dict(
+		"os.environ",
+		{"XKB_DEFAULT_LAYOUT": "ru,us", "XKB_DEFAULT_VARIANT": ",", "XKB_DEFAULT_OPTIONS": ""},
+	)
 	def test_environment_is_used_when_setxkbmap_is_unavailable(self, _run):
 		self.assertEqual(linuxLayout._query_layout_names(), ("evdev", "pc105", "ru,us", ",", ""))
 
