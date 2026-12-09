@@ -13,10 +13,10 @@ switching out of the replacement operation.
 import gi
 
 gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi
+from gi.repository import Atspi  # noqa: E402
 
-from linuxPlatform.atspi import client as atspiClient
-from logHandler import log
+from linuxPlatform.atspi import client as atspiClient  # noqa: E402
+from logHandler import log  # noqa: E402
 
 
 def replaceSelection(selection, newText: str) -> bool:
