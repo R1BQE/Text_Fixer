@@ -5,9 +5,8 @@
 
 """Replace selected text through Linda's AT-SPI EditableText interface.
 
-This Linux-only path deliberately avoids the system clipboard and synthetic
-keyboard shortcuts. That keeps stale clipboard contents and keyboard-layout
-switching out of the replacement operation.
+Chromium on Linux does not expose AT-SPI EditableText. For that specific
+limitation, a guarded clipboard-and-keyboard fallback is used instead.
 """
 
 import gi
@@ -36,8 +35,10 @@ def replaceSelection(selection, newText: str) -> bool:
 	try:
 		client = atspiClient.client
 		if "EditableText" not in client.interfaces(node):
-			log.info("Text Fixer: focused object does not support AT-SPI EditableText")
-			return False
+			log.info("Text Fixer: focused object does not support AT-SPI EditableText; trying clipboard fallback")
+			from . import linuxClipboardPaste
+
+			return linuxClipboardPaste.replaceSelection(selection, newText)
 		start = selection._startOffset
 		end = selection._endOffset
 		if start >= end:
