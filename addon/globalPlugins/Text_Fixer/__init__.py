@@ -33,8 +33,6 @@ from scriptHandler import script
 
 from . import clipboardHelper
 from . import layoutConversion
-if sys.platform.startswith("linux"):
-	from . import linuxEditableText
 from . import textCleanup
 from . import winLayout
 from .layoutDialog import LayoutChoiceDialog
@@ -268,6 +266,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		beep that follows this call is the signal that the action is complete.
 		"""
 		if sys.platform.startswith("linux"):
+			from . import linuxEditableText
+
 			try:
 				obj = api.getFocusObject()
 				if obj is None:
