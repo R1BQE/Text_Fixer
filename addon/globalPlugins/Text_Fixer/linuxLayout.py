@@ -15,11 +15,32 @@ from xkbcommon import xkb
 # Values here identify physical positions, not the characters printed on US keys.
 _VK_TO_EVDEV = {
 	**{0x30 + i: code for i, code in enumerate((11, 2, 3, 4, 5, 6, 7, 8, 9, 10))},
-	**dict(zip(range(0x41, 0x5B), (
-		16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
-		30, 31, 32, 33, 34, 35, 36, 37, 38,
-		44, 45, 46, 47, 48, 49, 50,
-	))),
+	0x41: 30,  # A
+	0x42: 48,  # B
+	0x43: 46,  # C
+	0x44: 32,  # D
+	0x45: 18,  # E
+	0x46: 33,  # F
+	0x47: 34,  # G
+	0x48: 35,  # H
+	0x49: 23,  # I
+	0x4A: 36,  # J
+	0x4B: 37,  # K
+	0x4C: 38,  # L
+	0x4D: 50,  # M
+	0x4E: 49,  # N
+	0x4F: 24,  # O
+	0x50: 25,  # P
+	0x51: 16,  # Q
+	0x52: 19,  # R
+	0x53: 31,  # S
+	0x54: 20,  # T
+	0x55: 22,  # U
+	0x56: 47,  # V
+	0x57: 17,  # W
+	0x58: 45,  # X
+	0x59: 21,  # Y
+	0x5A: 44,  # Z
 	0xBA: 39,  # OEM_1: semicolon
 	0xBB: 13,  # OEM_PLUS: equals
 	0xBC: 51,  # OEM_COMMA
