@@ -195,7 +195,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 				return True
 			time.sleep(0.01)
 		if any(winUser.getKeyState(vk) & 0x8000 for vk in shiftKeys):
-			log.warning("Text Fixer: Shift is still held; refusing to send Ctrl+%#x", vk)
+			log.warning("Text Fixer: Shift is still held; refusing to inject the shortcut")
 			return False
 		return True
 
