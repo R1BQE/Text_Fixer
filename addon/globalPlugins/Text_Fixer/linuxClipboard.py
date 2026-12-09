@@ -51,10 +51,9 @@ def restoreClipboard(backup: ClipboardBackup) -> bool:
 	clipboard as a distinct state. In that case an empty text item is copied.
 	"""
 	text = backup.get("text")
-	if text is None:
-		return api.copyToClip("")
 	try:
-		return bool(api.copyToClip(text))
+		# An empty string is the closest portable equivalent to an empty clipboard.
+		return bool(api.copyToClip(text if text is not None else ""))
 	except Exception:
 		log.exception("Text Fixer: could not restore Linux clipboard")
 		return False
