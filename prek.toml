@@ -122,8 +122,7 @@ hooks = [
   },
   {
     id = "ruff-format",
-    name = "format with ruff",
-    args = ["--diff"]
+    name = "format with ruff"
   }
 ]
 
