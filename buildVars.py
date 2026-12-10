@@ -23,10 +23,10 @@ addon_info = AddonInfo(
 	# Translators: Long description to be shown for this add-on on add-on information from add-on store
 	addon_description=_("""Text Fixer для NVDA и Linda помогает быстро приводить выделенный текст в порядок: исправляет регистр в начале предложений и строк, убирает лишние пробелы и пробелы перед знаками препинания. Также позволяет переключать выделенный текст между установленными раскладками клавиатуры."""),
 	# version
-	addon_version="2026.9.1.7",
+	addon_version="2026.9.1.8",
 	# Brief changelog for this version
 	# Translators: what's new content for the add-on version to be shown in the add-on store
-	addon_changelog=_("""На Linux используется AT-SPI, а в Chromium — резервная замена через буфер обмена с восстановлением текстового содержимого."""),
+	addon_changelog=_("""Добавлена диагностика фокуса и состояния текстового объекта при резервной вставке в Chromium на Linux."""),
 	# Author(s)
 	addon_author="R1BQE",
 	# URL for the add-on documentation support
