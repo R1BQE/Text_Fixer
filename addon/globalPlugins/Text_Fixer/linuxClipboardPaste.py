@@ -17,6 +17,7 @@ and restore the clipboard's UTF-8 text representation instead.
 import time
 
 import api
+import core
 import textInfos
 import winUser
 from logHandler import log
@@ -33,8 +34,10 @@ _VK_V = 0x56
 _SHIFT_KEYS = (winUser.VK_LSHIFT, winUser.VK_RSHIFT)
 _SHIFT_RELEASE_TIMEOUT = 1.5
 _PASTE_SETTLE_DELAY = 0.45
+_CLIPBOARD_RESTORE_DELAY = 1500
 _MAX_CLIPBOARD_BYTES = 32 * 1024 * 1024
 _TEXT_SNAPSHOT_KEY = "__text_fixer_utf8_text__"
+_pendingRestoreGeneration = 0
 
 # GTK/X11 selection protocol bookkeeping targets, not clipboard payloads.
 _META_TARGETS = frozenset({"TARGETS", "MULTIPLE", "TIMESTAMP", "SAVE_TARGETS"})
@@ -145,6 +148,31 @@ def _restoreClipboard(clipboard, snapshot: dict[str, tuple[int, bytes]]) -> bool
 	except Exception:
 		log.warning("Text Fixer: could not restore clipboard text", exc_info=True)
 		return False
+
+
+
+def _restoreClipboardAfterPaste(
+	clipboard,
+	snapshot: dict[str, tuple[int, bytes]],
+	replacementText: str,
+	generation: int,
+) -> None:
+	"""Restore the previous clipboard after the target app has had time to read it."""
+	if generation != _pendingRestoreGeneration:
+		return
+	try:
+		currentText = clipboard.wait_for_text()
+		if currentText != replacementText:
+			log.debug(
+				"Text Fixer: clipboard changed after paste; skipping delayed restoration",
+			)
+			return
+		if not _restoreClipboard(clipboard, snapshot):
+			log.error("Text Fixer: could not fully restore the original clipboard")
+		else:
+			log.debug("Text Fixer: original clipboard text restored after paste")
+	except Exception:
+		log.exception("Text Fixer: delayed clipboard restoration failed")
 
 
 def _objectSummary(obj) -> str:
@@ -284,6 +312,9 @@ def replaceSelection(selection, newText: str) -> bool:
 		return False
 
 	pasteSent = False
+	global _pendingRestoreGeneration
+	_pendingRestoreGeneration += 1
+	restoreGeneration = _pendingRestoreGeneration
 	try:
 		clipboard.set_text(newText, -1)
 		log.warning("Text Fixer DIAG temporary clipboard text set; length=%d", len(newText))
@@ -332,9 +363,23 @@ def replaceSelection(selection, newText: str) -> bool:
 		return False
 	finally:
 		if pasteSent:
-			log.warning(
-				"Text Fixer DIAG: keeping replacement text in clipboard; "
-				"original clipboard restoration is intentionally disabled for this test",
-			)
+			try:
+				core.callLater(
+					_CLIPBOARD_RESTORE_DELAY,
+					_restoreClipboardAfterPaste,
+					clipboard,
+					snapshot,
+					newText,
+					restoreGeneration,
+				)
+				log.debug(
+					"Text Fixer: scheduled original clipboard restoration in %d ms",
+					_CLIPBOARD_RESTORE_DELAY,
+				)
+			except Exception:
+				log.exception(
+					"Text Fixer: could not schedule clipboard restoration; "
+					"leaving replacement text in clipboard",
+				)
 		elif not _restoreClipboard(clipboard, snapshot):
 			log.error("Text Fixer: could not fully restore the original clipboard")
