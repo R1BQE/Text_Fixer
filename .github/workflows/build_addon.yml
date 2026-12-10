@@ -34,7 +34,9 @@ jobs:
         uv sync
 
     - name: Code checks
-      run: export PREK_SKIP=no-commit-to-branch,pyright; uv run prek run --all-files
+      run: |
+        export PREK_SKIP=no-commit-to-branch,pyright
+        uv run prek run --all-files || { echo "===== FORMATTER DIFF ====="; git diff --; exit 1; }
 
     - name: building addon
       run: uv run scons && uv run scons pot
