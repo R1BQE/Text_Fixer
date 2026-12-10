@@ -39,7 +39,14 @@ _TEXT_SNAPSHOT_KEY = "__text_fixer_utf8_text__"
 # GTK/X11 selection protocol bookkeeping targets, not clipboard payloads.
 _META_TARGETS = frozenset({"TARGETS", "MULTIPLE", "TIMESTAMP", "SAVE_TARGETS"})
 _TEXT_TARGETS = frozenset(
-	{"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT", "STRING", "COMPOUND_TEXT"},
+	{
+		"text/plain;charset=utf-8",
+		"text/plain",
+		"UTF8_STRING",
+		"TEXT",
+		"STRING",
+		"COMPOUND_TEXT",
+	},
 )
 
 
@@ -131,7 +138,8 @@ def _restoreClipboard(clipboard, snapshot: dict[str, tuple[int, bytes]]) -> bool
 		clipboard.store()
 		if any(name not in _TEXT_TARGETS and name != _TEXT_SNAPSHOT_KEY for name in snapshot):
 			log.warning(
-				"Text Fixer: restored clipboard text; additional rich formats cannot be recreated through PyGObject",
+				"Text Fixer: restored clipboard text; additional rich formats cannot be "
+				"recreated through PyGObject",
 			)
 		return True
 	except Exception:
@@ -200,7 +208,10 @@ def _sameFocusAndSelection(expectedObj, expectedText: str) -> bool:
 		currentSelection = currentObj.makeTextInfo(textInfos.POSITION_SELECTION)
 		return not currentSelection.isCollapsed and currentSelection.text == expectedText
 	except Exception:
-		log.debug("Text Fixer: could not verify selection before clipboard paste", exc_info=True)
+		log.debug(
+			"Text Fixer: could not verify selection before clipboard paste",
+			exc_info=True,
+		)
 		return False
 
 
@@ -262,9 +273,13 @@ def replaceSelection(selection, newText: str) -> bool:
 	clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
 	snapshot = _snapshotClipboard(clipboard)
 	if snapshot is None:
-		log.warning("Text Fixer: refusing clipboard fallback because clipboard could not be preserved")
+		log.warning(
+			"Text Fixer: refusing clipboard fallback because clipboard could not be preserved",
+		)
 		return False
-	if _TEXT_SNAPSHOT_KEY not in snapshot and not any(name in _TEXT_TARGETS for name in snapshot):
+	if _TEXT_SNAPSHOT_KEY not in snapshot and not any(
+		name in _TEXT_TARGETS for name in snapshot
+	):
 		log.warning(
 			"Text Fixer: refusing clipboard fallback because original clipboard has no restorable text",
 		)
@@ -303,7 +318,10 @@ def replaceSelection(selection, newText: str) -> bool:
 				len(allText or ""),
 			)
 		except Exception:
-			log.warning("Text Fixer DIAG could not read focused object's full text after paste", exc_info=True)
+			log.warning(
+				"Text Fixer DIAG could not read focused object's full text after paste",
+				exc_info=True,
+			)
 		log.debug(
 			f"Text Fixer: Ctrl+V sent through clipboard fallback ({len(newText)} chars); insertion not yet verified",
 		)
