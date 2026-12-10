@@ -13,6 +13,7 @@ Two global commands that work only on selected text, in any application:
   between installed Windows keyboard layouts.
 """
 
+import sys
 import time
 
 import wx
@@ -45,6 +46,11 @@ _ERROR_BEEP = (200, 100)
 # action is complete and the user can do anything next, so the app must have
 # actually received the text by then.
 _PASTE_SETTLE_DELAY = 0.4
+
+# Scripts run on key-down, so the Shift key used by the add-on's gesture can
+# still be physically held when Ctrl+C / Ctrl+V is injected. Wait for release
+# rather than accidentally sending Ctrl+Shift+C / Ctrl+Shift+V.
+_SHIFT_RELEASE_TIMEOUT = 1.0
 
 # Virtual-key codes used for the raw key injection (winUser has no letter
 # constants). KEYEVENTF_KEYUP moved to winBindings in current NVDA, so the
@@ -98,6 +104,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if text is not None:
 			log.debug(f"Text Fixer: read selection directly ({len(text)} chars)")
 			return _STATUS_OK, text
+		if sys.platform.startswith("linux"):
+			# Never synthesize Ctrl+C on Linux: it can be intercepted, leave stale
+			# clipboard contents, or interact with the active keyboard layout.
+			log.debug("Text Fixer: no accessible selection; skipping clipboard fallback on Linux")
+			return _STATUS_NO_SELECTION, None
 		backup = clipboardHelper.backupClipboard()
 		try:
 			previousSequence = clipboardHelper.getSequenceNumber()
@@ -175,8 +186,31 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			log.debug(f"Text Fixer: could not re-apply review selection: {e}")
 		return text
 
+	def _waitForShiftRelease(self) -> bool:
+		"""Wait for the Shift key used by this add-on's gesture to be released.
+
+		Scripts run on key-down. On Linda/Linux, the physical Shift key remains
+		held while the script runs, so an injected Ctrl+V becomes Ctrl+Shift+V.
+		That is a different shortcut (and commonly does not paste in editors).
+		Wait briefly for the user's gesture to finish before injecting anything.
+		"""
+		shiftKeys = (winUser.VK_LSHIFT, winUser.VK_RSHIFT)
+		deadline = time.monotonic() + _SHIFT_RELEASE_TIMEOUT
+		while time.monotonic() < deadline:
+			if not any(winUser.getKeyState(vk) & 0x8000 for vk in shiftKeys):
+				return True
+			time.sleep(0.01)
+		if any(winUser.getKeyState(vk) & 0x8000 for vk in shiftKeys):
+			log.warning("Text Fixer: Shift is still held; refusing to inject the shortcut")
+			return False
+		return True
+
 	def _sendKeyCombo(self, vk: int) -> bool:
 		"""Inject Ctrl+<vk> into the foreground application.
+
+		Scripts run on key-down, while the Shift modifier used by the add-on's
+		own gesture may still be physically held. Wait for it to be released so
+		that the target receives Ctrl+C / Ctrl+V rather than Ctrl+Shift+C / V.
 
 		Sends the keys directly with ``keybd_event`` inside NVDA's
 		ignore-injection context rather than through
@@ -192,6 +226,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		Mixer on Windows 11. Such modifiers are released for the injection and
 		restored afterwards.
 		"""
+		if not self._waitForShiftRelease():
+			return False
 		winDown = bool(
 			winUser.getKeyState(winUser.VK_LWIN) & 0x8000 or winUser.getKeyState(winUser.VK_RWIN) & 0x8000,
 		)
@@ -229,6 +265,18 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		actually read the clipboard before it is restored, and the success
 		beep that follows this call is the signal that the action is complete.
 		"""
+		if sys.platform.startswith("linux"):
+			from . import linuxEditableText
+
+			try:
+				obj = api.getFocusObject()
+				if obj is None:
+					return False
+				selection = obj.makeTextInfo(textInfos.POSITION_SELECTION)
+				return linuxEditableText.replaceSelection(selection, newText)
+			except Exception:
+				log.exception("Text Fixer: AT-SPI text replacement failed")
+				return False
 		backup = clipboardHelper.backupClipboard()
 		try:
 			if not clipboardHelper.setText(newText):
