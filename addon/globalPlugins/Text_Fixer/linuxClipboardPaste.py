@@ -150,7 +150,6 @@ def _restoreClipboard(clipboard, snapshot: dict[str, tuple[int, bytes]]) -> bool
 		return False
 
 
-
 def _restoreClipboardAfterPaste(
 	clipboard,
 	snapshot: dict[str, tuple[int, bytes]],
