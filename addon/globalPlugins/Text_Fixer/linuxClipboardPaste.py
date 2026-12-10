@@ -277,9 +277,7 @@ def replaceSelection(selection, newText: str) -> bool:
 			"Text Fixer: refusing clipboard fallback because clipboard could not be preserved",
 		)
 		return False
-	if _TEXT_SNAPSHOT_KEY not in snapshot and not any(
-		name in _TEXT_TARGETS for name in snapshot
-	):
+	if _TEXT_SNAPSHOT_KEY not in snapshot and not any(name in _TEXT_TARGETS for name in snapshot):
 		log.warning(
 			"Text Fixer: refusing clipboard fallback because original clipboard has no restorable text",
 		)
@@ -323,8 +321,7 @@ def replaceSelection(selection, newText: str) -> bool:
 				exc_info=True,
 			)
 		log.debug(
-			"Text Fixer: Ctrl+V sent through clipboard fallback; "
-			"insertion not yet verified (%d chars)",
+			"Text Fixer: Ctrl+V sent through clipboard fallback; insertion not yet verified (%d chars)",
 			len(newText),
 		)
 		return True
