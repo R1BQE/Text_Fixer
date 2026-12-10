@@ -212,7 +212,9 @@ def replaceSelection(selection, newText: str) -> bool:
 		log.warning("Text Fixer: refusing clipboard fallback because clipboard could not be preserved")
 		return False
 	if _TEXT_SNAPSHOT_KEY not in snapshot and not any(name in _TEXT_TARGETS for name in snapshot):
-		log.warning("Text Fixer: refusing clipboard fallback because original clipboard has no restorable text")
+		log.warning(
+			"Text Fixer: refusing clipboard fallback because original clipboard has no restorable text"
+		)
 		return False
 
 	try:
