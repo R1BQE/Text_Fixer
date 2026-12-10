@@ -283,6 +283,7 @@ def replaceSelection(selection, newText: str) -> bool:
 		)
 		return False
 
+	pasteSent = False
 	try:
 		clipboard.set_text(newText, -1)
 		log.warning("Text Fixer DIAG temporary clipboard text set; length=%d", len(newText))
@@ -297,6 +298,7 @@ def replaceSelection(selection, newText: str) -> bool:
 		if not _sendCtrlV():
 			log.error("Text Fixer DIAG Ctrl+V injection returned failure")
 			return False
+		pasteSent = True
 		log.warning("Text Fixer DIAG Ctrl+V injection returned success")
 		time.sleep(_PASTE_SETTLE_DELAY)
 		_logFocusState("after paste settle delay", obj)
@@ -329,5 +331,10 @@ def replaceSelection(selection, newText: str) -> bool:
 		log.exception("Text Fixer: clipboard fallback failed")
 		return False
 	finally:
-		if not _restoreClipboard(clipboard, snapshot):
+		if pasteSent:
+			log.warning(
+				"Text Fixer DIAG: keeping replacement text in clipboard; "
+				"original clipboard restoration is intentionally disabled for this test",
+			)
+		elif not _restoreClipboard(clipboard, snapshot):
 			log.error("Text Fixer: could not fully restore the original clipboard")
