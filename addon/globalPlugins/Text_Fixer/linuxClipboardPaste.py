@@ -298,10 +298,15 @@ def replaceSelection(selection, newText: str) -> bool:
 			log.warning("Text Fixer DIAG could not read post-paste selection", exc_info=True)
 		try:
 			allText = obj.makeTextInfo(textInfos.POSITION_ALL).text
-			log.warning("Text Fixer DIAG focused object's accessible text length after paste=%d", len(allText or ""))
+			log.warning(
+				"Text Fixer DIAG focused object's accessible text length after paste=%d",
+				len(allText or ""),
+			)
 		except Exception:
 			log.warning("Text Fixer DIAG could not read focused object's full text after paste", exc_info=True)
-		log.debug(f"Text Fixer: Ctrl+V sent through clipboard fallback ({len(newText)} chars); insertion not yet verified")
+		log.debug(
+			f"Text Fixer: Ctrl+V sent through clipboard fallback ({len(newText)} chars); insertion not yet verified",
+		)
 		return True
 	except Exception:
 		log.exception("Text Fixer: clipboard fallback failed")
