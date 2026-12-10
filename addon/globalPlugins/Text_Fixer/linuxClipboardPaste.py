@@ -38,6 +38,9 @@ _TEXT_SNAPSHOT_KEY = "__text_fixer_utf8_text__"
 
 # GTK/X11 selection protocol bookkeeping targets, not clipboard payloads.
 _META_TARGETS = frozenset({"TARGETS", "MULTIPLE", "TIMESTAMP", "SAVE_TARGETS"})
+_TEXT_TARGETS = frozenset(
+	{"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT", "STRING", "COMPOUND_TEXT"},
+)
 
 
 def _waitForShiftRelease() -> bool:
@@ -126,7 +129,7 @@ def _restoreClipboard(clipboard, snapshot: dict[str, tuple[int, bytes]]) -> bool
 			return False
 		clipboard.set_can_store(None)
 		clipboard.store()
-		if len(snapshot) > 1:
+		if any(name not in _TEXT_TARGETS and name != _TEXT_SNAPSHOT_KEY for name in snapshot):
 			log.warning(
 				"Text Fixer: restored clipboard text; additional rich formats cannot be recreated through PyGObject",
 			)
@@ -207,6 +210,9 @@ def replaceSelection(selection, newText: str) -> bool:
 	snapshot = _snapshotClipboard(clipboard)
 	if snapshot is None:
 		log.warning("Text Fixer: refusing clipboard fallback because clipboard could not be preserved")
+		return False
+	if _TEXT_SNAPSHOT_KEY not in snapshot and not any(name in _TEXT_TARGETS for name in snapshot):
+		log.warning("Text Fixer: refusing clipboard fallback because original clipboard has no restorable text")
 		return False
 
 	try:
