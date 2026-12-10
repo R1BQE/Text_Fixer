@@ -8,6 +8,10 @@
 Chromium does not expose AT-SPI EditableText on Linux. This fallback uses the
 GTK clipboard and Linda's own X11 key injection, without calling external
 clipboard or keyboard utilities.
+
+GTK 3's set_with_data() API is not exposed through GObject introspection, so
+PyGObject cannot use it to recreate arbitrary clipboard targets. We preserve
+and restore the clipboard's UTF-8 text representation instead.
 """
 
 import time
@@ -30,6 +34,7 @@ _SHIFT_KEYS = (winUser.VK_LSHIFT, winUser.VK_RSHIFT)
 _SHIFT_RELEASE_TIMEOUT = 1.5
 _PASTE_SETTLE_DELAY = 0.45
 _MAX_CLIPBOARD_BYTES = 32 * 1024 * 1024
+_TEXT_SNAPSHOT_KEY = "__text_fixer_utf8_text__"
 
 # GTK/X11 selection protocol bookkeeping targets, not clipboard payloads.
 _META_TARGETS = frozenset({"TARGETS", "MULTIPLE", "TIMESTAMP", "SAVE_TARGETS"})
@@ -47,13 +52,26 @@ def _waitForShiftRelease() -> bool:
 
 
 def _snapshotClipboard(clipboard) -> dict[str, tuple[int, bytes]] | None:
-	"""Read every advertised clipboard payload so rich clipboard data can be restored."""
+	"""Read clipboard targets and save GTK's best UTF-8 text representation."""
 	try:
-		hasTargets, atoms = clipboard.wait_for_targets()
-		if not hasTargets:
-			return {}
 		snapshot: dict[str, tuple[int, bytes]] = {}
 		totalBytes = 0
+
+		# wait_for_text() performs GTK's target conversion, so this also handles
+		# text stored as STRING, COMPOUND_TEXT, or another supported text target.
+		plainText = clipboard.wait_for_text()
+		if plainText is not None:
+			payload = plainText.encode("utf-8")
+			totalBytes += len(payload)
+			if totalBytes > _MAX_CLIPBOARD_BYTES:
+				log.warning("Text Fixer: clipboard is too large to preserve safely")
+				return None
+			snapshot[_TEXT_SNAPSHOT_KEY] = (8, payload)
+
+		hasTargets, atoms = clipboard.wait_for_targets()
+		if not hasTargets:
+			return snapshot
+
 		for atom in atoms:
 			name = atom.name()
 			if not name or name in _META_TARGETS:
@@ -79,43 +97,43 @@ def _snapshotClipboard(clipboard) -> dict[str, tuple[int, bytes]] | None:
 
 
 def _restoreClipboard(clipboard, snapshot: dict[str, tuple[int, bytes]]) -> bool:
-	"""Restore all saved clipboard targets, including HTML and other rich formats."""
+	"""Restore the original text using GTK's introspectable clipboard API.
+
+	Gtk.Clipboard.set_with_data() exists in GTK 3's C API but is deliberately
+	not exposed to language bindings. set_text() is the supported PyGObject
+	route; it restores text but cannot recreate additional rich formats.
+	"""
 	if not snapshot:
 		clipboard.clear()
 		return True
 
-	names = list(snapshot)
-	entries = [Gtk.TargetEntry.new(name, 0, index) for index, name in enumerate(names)]
+	textItem = snapshot.get(_TEXT_SNAPSHOT_KEY)
+	if textItem is None:
+		for name in ("text/plain;charset=utf-8", "text/plain", "UTF8_STRING"):
+			textItem = snapshot.get(name)
+			if textItem is not None:
+				break
 
-	def provideData(_clipboard, selectionData, info, _userData):
-		name = names[info]
-		formatBits, payload = snapshot[name]
-		target = Gdk.Atom.intern(name, False)
-		selectionData.set(target, formatBits, payload)
-
-	def clearData(_clipboard, _userData):
-		return None
+	if textItem is None:
+		log.warning("Text Fixer: original clipboard had no restorable text format")
+		return False
 
 	try:
-		if clipboard.set_with_data(entries, provideData, clearData, None):
-			clipboard.set_can_store(None)
-			return True
-	except Exception:
-		log.warning("Text Fixer: could not restore full clipboard contents", exc_info=True)
-
-	# If restoring every rich format failed, make a final effort to restore plain text.
-	for name in ("text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT", "STRING"):
-		item = snapshot.get(name)
-		if item is None:
-			continue
-		try:
-			clipboard.set_text(item[1].decode("utf-8"), -1)
-			log.warning("Text Fixer: restored clipboard as plain text only")
-			return True
-		except Exception:
-			log.warning("Text Fixer: could not restore plain-text clipboard", exc_info=True)
+		originalText = textItem[1].decode("utf-8")
+		clipboard.set_text(originalText, -1)
+		if clipboard.wait_for_text() != originalText:
+			log.warning("Text Fixer: restored clipboard text could not be verified")
 			return False
-	return False
+		clipboard.set_can_store(None)
+		clipboard.store()
+		if len(snapshot) > 1:
+			log.warning(
+				"Text Fixer: restored clipboard text; additional rich formats cannot be recreated through PyGObject",
+			)
+		return True
+	except Exception:
+		log.warning("Text Fixer: could not restore clipboard text", exc_info=True)
+		return False
 
 
 def _sameFocusAndSelection(expectedObj, expectedText: str) -> bool:
@@ -170,9 +188,9 @@ def _sendCtrlV() -> bool:
 def replaceSelection(selection, newText: str) -> bool:
 	"""Replace a browser selection using a temporary clipboard and Ctrl+V.
 
-	The original clipboard payloads are snapshotted and restored in a finally
-	block. The operation aborts if the user still holds Shift, the clipboard
-	cannot be preserved, or focus/selection changed before the paste.
+	The original clipboard text is snapshotted and restored in a finally block.
+	The operation aborts if the user still holds Shift, the clipboard cannot be
+	preserved, or focus/selection changed before the paste.
 	"""
 	if selection is None or selection.isCollapsed or not newText:
 		return False
