@@ -323,7 +323,10 @@ def replaceSelection(selection, newText: str) -> bool:
 				exc_info=True,
 			)
 		log.debug(
-			f"Text Fixer: Ctrl+V sent through clipboard fallback ({len(newText)} chars); insertion not yet verified",
+			(
+				f"Text Fixer: Ctrl+V sent through clipboard fallback "
+				f"({len(newText)} chars); insertion not yet verified"
+			),
 		)
 		return True
 	except Exception:
