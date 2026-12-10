@@ -139,6 +139,53 @@ def _restoreClipboard(clipboard, snapshot: dict[str, tuple[int, bytes]]) -> bool
 		return False
 
 
+def _objectSummary(obj) -> str:
+	"""Return non-sensitive details identifying an NVDA object for diagnostics."""
+	if obj is None:
+		return "None"
+	parts = [type(obj).__name__]
+	for attr in ("name", "role", "windowClassName", "windowHandle", "windowControlID"):
+		try:
+			value = getattr(obj, attr, None)
+			if value is not None:
+				parts.append(f"{attr}={value!s}")
+		except Exception:
+			pass
+	try:
+		appModule = getattr(obj, "appModule", None)
+		if appModule is not None:
+			parts.append(f"app={getattr(appModule, 'appName', None)!s}")
+			parts.append(f"pid={getattr(appModule, 'processID', None)!s}")
+	except Exception:
+		pass
+	try:
+		node = getattr(obj, "node", None)
+		if node is not None:
+			parts.append(f"node={node!r}")
+	except Exception:
+		pass
+	return ", ".join(parts)
+
+
+def _logFocusState(stage: str, expectedObj=None) -> None:
+	"""Log focus and foreground identity without logging user text."""
+	try:
+		focus = api.getFocusObject()
+	except Exception:
+		focus = None
+	try:
+		foreground = api.getForegroundObject()
+	except Exception:
+		foreground = None
+	log.warning(
+			"Text Fixer DIAG %s: focus=[%s]; expectedSame=%s; foreground=[%s]",
+			stage,
+			_objectSummary(focus),
+			focus is expectedObj,
+			_objectSummary(foreground),
+	)
+
+
 def _sameFocusAndSelection(expectedObj, expectedText: str) -> bool:
 	"""Do not paste if focus or the selected text changed while preparing the clipboard."""
 	currentObj = api.getFocusObject()
@@ -202,6 +249,12 @@ def replaceSelection(selection, newText: str) -> bool:
 
 	obj = selection.obj
 	selectedText = selection.text
+	_logFocusState("fallback entered", obj)
+	log.warning(
+		"Text Fixer DIAG selection object=[%s]; selectedLength=%d",
+		_objectSummary(obj),
+		len(selectedText or ""),
+	)
 	if not selectedText or not _sameFocusAndSelection(obj, selectedText):
 		log.warning("Text Fixer: focus or selection changed before clipboard fallback")
 		return False
@@ -219,16 +272,36 @@ def replaceSelection(selection, newText: str) -> bool:
 
 	try:
 		clipboard.set_text(newText, -1)
+		log.warning("Text Fixer DIAG temporary clipboard text set; length=%d", len(newText))
 		if clipboard.wait_for_text() != newText:
 			log.warning("Text Fixer: temporary clipboard text could not be verified")
 			return False
 		if not _sameFocusAndSelection(obj, selectedText):
 			log.warning("Text Fixer: focus or selection changed before Ctrl+V")
+			_logFocusState("focus/selection check failed", obj)
 			return False
+		_logFocusState("immediately before Ctrl+V", obj)
 		if not _sendCtrlV():
+			log.error("Text Fixer DIAG Ctrl+V injection returned failure")
 			return False
+		log.warning("Text Fixer DIAG Ctrl+V injection returned success")
 		time.sleep(_PASTE_SETTLE_DELAY)
-		log.debug(f"Text Fixer: replaced selection through clipboard fallback ({len(newText)} chars)")
+		_logFocusState("after paste settle delay", obj)
+		try:
+			postSelection = obj.makeTextInfo(textInfos.POSITION_SELECTION)
+			log.warning(
+				"Text Fixer DIAG post-paste selection: collapsed=%s; selectedLength=%d",
+				postSelection.isCollapsed,
+				len(postSelection.text or ""),
+			)
+		except Exception:
+			log.warning("Text Fixer DIAG could not read post-paste selection", exc_info=True)
+		try:
+			allText = obj.makeTextInfo(textInfos.POSITION_ALL).text
+			log.warning("Text Fixer DIAG focused object's accessible text length after paste=%d", len(allText or ""))
+		except Exception:
+			log.warning("Text Fixer DIAG could not read focused object's full text after paste", exc_info=True)
+		log.debug(f"Text Fixer: Ctrl+V sent through clipboard fallback ({len(newText)} chars); insertion not yet verified")
 		return True
 	except Exception:
 		log.exception("Text Fixer: clipboard fallback failed")
