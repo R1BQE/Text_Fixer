@@ -178,11 +178,11 @@ def _logFocusState(stage: str, expectedObj=None) -> None:
 	except Exception:
 		foreground = None
 	log.warning(
-			"Text Fixer DIAG %s: focus=[%s]; expectedSame=%s; foreground=[%s]",
-			stage,
-			_objectSummary(focus),
-			focus is expectedObj,
-			_objectSummary(foreground),
+		"Text Fixer DIAG %s: focus=[%s]; expectedSame=%s; foreground=[%s]",
+		stage,
+		_objectSummary(focus),
+		focus is expectedObj,
+		_objectSummary(foreground),
 	)
 
 
